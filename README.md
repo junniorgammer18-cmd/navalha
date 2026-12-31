@@ -10,13 +10,22 @@ App de agendamento para barbearia. Funciona no navegador e pode ser instalado na
 
 Toda vez que um código novo chega ao GitHub na branch `main`, a Vercel monta e publica sozinha.
 
-## Situação
+## O que o app faz
 
-**Parte 1 (pronta):** agendamento em 4 passos, Meus horários (confirmar, remarcar, cancelar), visual preto, instalação no celular.
+**Cliente (sem senha):** início com fotos, faixa de promoções e atalhos; agendamento em 4 passos com preço
+de promoção; meus horários (confirmar, remarcar, cancelar); catálogo de serviços e fotos dos cortes de cada
+barbeiro; produtos com reserva e chave Pix; promoções; clube de fidelidade (selos, níveis e prêmios);
+chat com a barbearia; tema claro, escuro ou automático; apagar os próprios dados.
 
-**Parte 2 (pronta):** os dados ficam no Supabase. O banco recusa horários cruzados do mesmo barbeiro e só deixa o app chamar funções seguras.
+**Dono (com login):** painel do dia (a atender, concluir, faltou, lembrete pelo WhatsApp, faturamento,
+atendimento sem agendamento e histórico); clientes (selos, prêmios, alerta de quem sumiu, excluir);
+catálogo (serviços, barbeiros e fotos dos cortes); produtos e reservas; promoções; chat; WhatsApp e Pix
+da barbearia; alerta com som de novo agendamento e de mensagem nova.
 
-**Parte 3 (próxima):** área do dono, com login, para ver a agenda, concluir atendimentos e cadastrar barbeiros e serviços.
+## Acesso do dono
+
+Só o e-mail convidado no banco (tabela `donos_convites`) vira dono. No primeiro acesso, use
+"Criar acesso de dono" em /dono, confirme pelo link que chega no e-mail e depois toque em Entrar.
 
 ## Como o cliente acessa os próprios horários, sem senha
 
@@ -42,9 +51,11 @@ src/
     meus-horarios/ Tela onde o cliente vê, confirma, remarca e cancela
     manifest.ts   O que faz o site virar app no celular
 supabase/
-  schema.sql      O banco de dados: tabelas, regras e as únicas funções que o app pode chamar
+  schema.sql            O banco de dados, parte 1: agendamento
+  02_app_completo.sql   Parte 3: produtos, promoções, fidelidade, chat, fotos e área do dono
 testes/
-  banco.test.mjs  Testa as regras do banco (npm run test:banco)
+  banco.test.mjs  Testa as regras do agendamento (npm run test:banco)
+  app.test.mjs    Testa cliente, fidelidade, produtos, chat e área do dono (npm run test:app)
 ```
 
 ## Para rodar no seu computador

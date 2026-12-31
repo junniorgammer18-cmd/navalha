@@ -42,7 +42,7 @@ function MeusHorarios() {
 
   return (
     <>
-      <h1>Meus horários</h1>
+      <h2>Meus horários</h2>
       {msg && <p className="aviso" role="status">{msg}</p>}
       {erro && <p className="erro" role="alert">{erro}</p>}
 
@@ -72,16 +72,16 @@ function MeusHorarios() {
         </div>
       ))}
 
-      <Link href="/agendar" className="botao principal" style={{ width: "100%", marginTop: 12 }}>Marcar outro horário</Link>
+      <Link href="/agendar" className="botao principal largo" style={{ marginTop: 12 }}>Marcar outro horário</Link>
 
       <h2>Privacidade</h2>
       <p className="suave"><small>Este aparelho guarda seu nome, telefone e as chaves dos seus horários, para você não precisar de senha.</small></p>
       {saindo ? (
-        <button style={{ width: "100%" }} onClick={() => { esquecerEsteAparelho(); setSaindo(false); setMsg("Este aparelho esqueceu seus dados."); carregar(); }}>
+        <button className="largo" onClick={() => { esquecerEsteAparelho(); setSaindo(false); setMsg("Este aparelho esqueceu seus dados."); carregar(); }}>
           Confirmar: esquecer neste aparelho
         </button>
       ) : (
-        <button style={{ width: "100%" }} onClick={() => setSaindo(true)}>Esquecer meus dados neste aparelho</button>
+        <button className="largo" onClick={() => setSaindo(true)}>Esquecer meus dados neste aparelho</button>
       )}
     </>
   );

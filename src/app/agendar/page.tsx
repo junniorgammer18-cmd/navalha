@@ -3,12 +3,20 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Barbeiro, MeuHorario, Ocupacao, Servico } from "@/lib/tipos";
+import Preco from "@/components/Preco";
+import Banner from "@/components/Banner";
 import { agendar, clienteLembrado, listarBarbeiros, listarOcupacoes, listarServicos, meusHorarios } from "@/lib/dados";
 import { algumLivre, dataPorExtenso, gradeDoDia, hoje, paraMinutos, reais, somarDias, telefoneValido } from "@/lib/regras";
+import { iconeDoServico } from "@/components/Icone";
+import Icone from "@/components/Icone";
 
 function Agendar() {
   const router = useRouter();
-  const remarcarToken = useSearchParams().get("remarcar") ?? undefined;
+  const parametros = useSearchParams();
+  const remarcarToken = parametros.get("remarcar") ?? undefined;
+  // Vindo do catálogo ou das promoções, o serviço ou o barbeiro já chegam escolhidos
+  const servicoPedido = parametros.get("servico");
+  const barbeiroPedido = parametros.get("barbeiro");
 
   // Dados vindos do servidor
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -32,8 +40,11 @@ function Agendar() {
   useEffect(() => {
     (async () => {
       try {
-        setServicos(await listarServicos());
+        const lista = await listarServicos();
+        setServicos(lista);
         setBarbeiros(await listarBarbeiros());
+        if (servicoPedido && lista.some((s) => s.id === servicoPedido)) setServicoId(servicoPedido);
+        if (barbeiroPedido) setBarbeiroId(barbeiroPedido);
         const eu = clienteLembrado();
         if (eu) { setNome(eu.nome); setTelefone(eu.telefone); setAceite(true); }
         // Ao remarcar, já vem com o serviço e o barbeiro do horário antigo
@@ -46,7 +57,7 @@ function Agendar() {
         setErro(e instanceof Error ? e.message : "Erro ao carregar.");
       }
     })();
-  }, [remarcarToken]);
+  }, [remarcarToken, servicoPedido, barbeiroPedido]);
 
   // Busca os horários ocupados sempre que o dia muda
   useEffect(() => {
@@ -93,7 +104,8 @@ function Agendar() {
 
   return (
     <>
-      <h1>{remarcarToken ? "Remarcar" : "Agendar"}</h1>
+      <Banner foto="quadros" titulo={remarcarToken ? "Remarcar horário" : "Marque seu horário"} />
+      <p className="suave" style={{ textAlign: "center" }}>4 passos, sem senha.</p>
       {antigo && (
         <p className="aviso">Horário atual: {dataPorExtenso(antigo.dia)} às {antigo.hora}. Escolha o novo.</p>
       )}
@@ -107,8 +119,11 @@ function Agendar() {
           aria-pressed={servicoId === s.id}
           onClick={() => { setServicoId(s.id); setHora(null); }}
         >
-          <span><b>{s.nome}</b><br /><small>{s.duracao} min</small></span>
-          <b>{reais(s.preco)}</b>
+          <span className="item">
+            <Icone nome={iconeDoServico(servicos.indexOf(s))} className="icone" />
+            <span><b>{s.nome}</b><br /><small>{s.descricao ? `${s.descricao} · ` : ""}{s.duracao} min</small></span>
+          </span>
+          <Preco cheio={s.preco} final={s.precoFinal} desconto={s.desconto} />
         </button>
       ))}
 
@@ -172,7 +187,7 @@ function Agendar() {
             <small>Aceito que a barbearia guarde meu nome, telefone e histórico para o agendamento.</small>
           </label>
           <div className="aviso">
-            {servico.nome}, {reais(servico.preco)}<br />
+            {servico.nome}, {reais(servico.precoFinal)}<br />
             {dataPorExtenso(dia)} às {hora}
           </div>
         </>
@@ -181,7 +196,7 @@ function Agendar() {
       {erro && <p className="erro" role="alert">{erro}</p>}
 
       {servico && hora && (
-        <button className="principal" style={{ width: "100%", marginTop: 12 }} onClick={confirmar} disabled={enviando}>
+        <button className="principal largo" style={{ marginTop: 12 }} onClick={confirmar} disabled={enviando}>
           {enviando ? "Agendando..." : remarcarToken ? "Confirmar novo horário" : "Confirmar agendamento"}
         </button>
       )}
