@@ -30,7 +30,7 @@ const B = { p_barbearia: BARBEARIA_ID };
 // ---------- O que qualquer pessoa vê ----------
 
 export async function listarServicos(): Promise<Servico[]> {
-  const linhas = await chamar("servicos_ativos", B);
+  const linhas = await chamar("servicos_ativos_v2", B);
   return (linhas ?? []).map((s) => ({
     id: String(s.id),
     nome: String(s.nome),
@@ -88,7 +88,7 @@ export async function agendar(pedido: {
   telefone: string;
   remarcarToken?: string;
 }): Promise<{ barbeiroNome: string }> {
-  const [novo] = await chamar("agendar", {
+  const [novo] = await chamar("agendar_v2", {
     ...B,
     p_servico: pedido.servicoId,
     p_barbeiro: pedido.barbeiroId,

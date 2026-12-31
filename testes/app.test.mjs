@@ -40,7 +40,7 @@ const logado = (uid) => db.exec(`reset role; set teste.uid = '${uid}'; set role 
 // ---------- Visitante ----------
 await visitante();
 const [{ amanha }] = await q(`select ((now() at time zone 'America/Sao_Paulo')::date + 1)::text amanha`);
-const servicos = await q(`select * from servicos_ativos($1)`, [B]);
+const servicos = await q(`select * from servicos_ativos_v2($1)`, [B]);
 const barba = servicos.find((s) => s.nome === "Barba");
 assert.equal(barba.desconto, 20);
 assert.equal(Number(barba.preco_final), 24);
@@ -51,14 +51,14 @@ assert.equal((await q(`select * from promocoes_ativas($1)`, [B])).length, 1);
 assert.equal((await q(`select * from produtos_ativos($1)`, [B])).length, 2);
 ok("promoções e produtos aparecem para o visitante");
 
-const AG = `select * from agendar($1,$2,null,$3,'10:00','Ana','27999990001',null,null)`;
+const AG = `select * from agendar_v2($1,$2,null,$3,'10:00','Ana','27999990001',null,null)`;
 const [a1] = await q(AG, [B, barba.id, amanha]);
 assert.ok(a1.chave);
 const [m1] = await q(`select * from meus_agendamentos($1)`, [[a1.token]]);
 assert.equal(Number(m1.preco), 24);
 ok("agendar cobra o preço com desconto e devolve a chave do cliente novo");
 
-const [a2] = await q(`select * from agendar($1,$2,null,$3,'11:00','Impostor','27999990001',null,null)`, [B, barba.id, amanha]);
+const [a2] = await q(`select * from agendar_v2($1,$2,null,$3,'11:00','Impostor','27999990001',null,null)`, [B, barba.id, amanha]);
 assert.equal(a2.chave, null);
 const [eu] = await q(`select * from meu_cliente($1)`, [a1.chave]);
 assert.equal(eu.nome, "Ana");
@@ -141,10 +141,10 @@ ok("fidelidade: dar selo, entregar prêmio de 4 selos uma vez só; cliente vê o
 await q(`select dono_salvar_servico(null,'Pigmentação','Barba com pigmento',50,60)`);
 await erro(`select dono_salvar_servico(null,'X','',50,60)`, [], "nome");
 await erro(`select dono_salvar_servico(null,'Luzes','',50,45)`, [], "duração");
-const pig = (await q(`select * from servicos_ativos($1)`, [B])).find((s) => s.nome === "Pigmentação");
+const pig = (await q(`select * from servicos_ativos_v2($1)`, [B])).find((s) => s.nome === "Pigmentação");
 await q(`select dono_salvar_servico($1,'Pigmentação de barba','Com pigmento',55,60)`, [pig.id]);
 await q(`select dono_excluir_servico($1)`, [pig.id]);
-assert.ok(!(await q(`select * from servicos_ativos($1)`, [B])).some((s) => s.id === pig.id));
+assert.ok(!(await q(`select * from servicos_ativos_v2($1)`, [B])).some((s) => s.id === pig.id));
 ok("dono cria, edita e exclui serviço");
 
 await q(`select dono_salvar_barbeiro(null,'Rafa')`);
@@ -194,7 +194,7 @@ await logado(DONO);
 ok("chat: dono vê a conversa, responde e o cliente recebe");
 
 await visitante();
-await q(`select * from agendar($1,$2,null,$3,'16:00','Caio','27999990003',null,null)`, [B, barba.id, amanha]);
+await q(`select * from agendar_v2($1,$2,null,$3,'16:00','Caio','27999990003',null,null)`, [B, barba.id, amanha]);
 await logado(DONO);
 const nov = await q(`select * from dono_novidades(now() - interval '1 hour')`);
 assert.ok(nov.some((n) => n.tipo === "agendamento") && nov.some((n) => n.tipo === "mensagem"));

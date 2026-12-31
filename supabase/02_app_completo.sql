@@ -176,8 +176,7 @@ $$;
 
 -- ===================== FUNÇÕES PÚBLICAS (qualquer visitante) =====================
 
-drop function servicos_ativos(uuid);
-create function servicos_ativos(p_barbearia uuid)
+create function servicos_ativos_v2(p_barbearia uuid)
 returns table (id uuid, nome text, descricao text, preco numeric, preco_final numeric, desconto int, duracao_min int)
 language sql stable security definer set search_path = public as $$
   select s.id, s.nome, s.descricao, s.preco, preco_final(s.id), desconto_de(s.id), s.duracao_min
@@ -238,8 +237,7 @@ end;
 $$;
 
 -- Marcar (ou remarcar). Agora aplica a promoção e devolve a chave do cliente.
-drop function agendar(uuid, uuid, uuid, date, text, text, text, uuid);
-create function agendar(
+create function agendar_v2(
   p_barbearia uuid,
   p_servico uuid,
   p_barbeiro uuid,        -- null = qualquer um
@@ -854,9 +852,10 @@ revoke execute on all functions in schema public from public, anon, authenticate
 
 -- Visitante (cliente sem login) e dono logado
 grant execute on function
-  servicos_ativos(uuid), barbeiros_ativos(uuid), ocupacoes(uuid, date), promocoes_ativas(uuid),
-  produtos_ativos(uuid), fotos_dos_cortes(uuid), config_publica(uuid),
-  agendar(uuid, uuid, uuid, date, text, text, text, uuid, uuid), meus_agendamentos(uuid[]),
+  servicos_ativos(uuid), servicos_ativos_v2(uuid), barbeiros_ativos(uuid), ocupacoes(uuid, date),
+  promocoes_ativas(uuid), produtos_ativos(uuid), fotos_dos_cortes(uuid), config_publica(uuid),
+  agendar(uuid, uuid, uuid, date, text, text, text, uuid),
+  agendar_v2(uuid, uuid, uuid, date, text, text, text, uuid, uuid), meus_agendamentos(uuid[]),
   mudar_situacao(uuid, situacao), entrar_cliente(uuid, text, text, uuid), meu_cliente(uuid),
   reservar(uuid, uuid), minhas_reservas(uuid), minhas_mensagens(uuid), enviar_mensagem(uuid, text),
   excluir_meus_dados(uuid)
