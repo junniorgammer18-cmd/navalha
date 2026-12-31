@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Navalha
 
-## Getting Started
+App de agendamento para barbearia. Funciona no navegador e pode ser instalado na tela inicial do celular.
 
-First, run the development server:
+## Situação
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+**Parte 1 (pronta):** agendamento em 4 passos, Meus horários (confirmar, remarcar, cancelar), visual preto, instalação no celular. Os dados ainda ficam só no aparelho.
+
+**Parte 2 (próxima):** ligar no Supabase para os dados ficarem num servidor, e colocar no ar pela Vercel.
+
+## Como o código está organizado
+
+```
+src/
+  lib/
+    tipos.ts      O formato de cada informação (serviço, barbeiro, agendamento)
+    regras.ts     As regras do negócio: horário de funcionamento, almoço, conflito de horários
+    dados.ts      Onde os dados ficam guardados. Na Parte 2, só este arquivo muda
+  components/
+    Menu.tsx      O menu fixo embaixo
+  app/
+    layout.tsx    A "moldura" de todas as telas
+    globals.css   As cores e o visual
+    page.tsx      Tela Início
+    agendar/      Tela de agendamento em 4 passos
+    meus-horarios/ Tela onde o cliente vê, confirma, remarca e cancela
+    manifest.ts   O que faz o site virar app no celular
+supabase/
+  schema.sql      O banco de dados, pronto para colar no Supabase
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Para rodar no seu computador
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Precisa do Node.js 20 ou mais novo (nodejs.org).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+npm install
+npm run dev
+```
 
-## Learn More
+Depois abra http://localhost:3000 no navegador.
 
-To learn more about Next.js, take a look at the following resources:
+## Regras de agendamento
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Funcionamento das 9h às 19h, almoço das 12h às 13h, horários de 30 em 30 minutos.
+- O serviço precisa caber inteiro antes do almoço ou do fechamento.
+- O mesmo barbeiro nunca fica com dois atendimentos que se cruzam.
+- "Qualquer um" escolhe o primeiro barbeiro livre.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Esses valores ficam no começo de `src/lib/regras.ts`.

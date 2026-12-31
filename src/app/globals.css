@@ -1,42 +1,103 @@
+/* Cores do Navalha: preto, dourado e um vermelho para alertas */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --fundo: #000;
+  --cartao: #0c0c0c;
+  --borda: #262626;
+  --texto: #f8ead2;
+  --suave: #b9a88f;
+  --ouro: #e0ac54;
+  --neon: #ffb347;
+  --alerta: #ff8266;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+* { box-sizing: border-box; }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
   margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+/* Formato de celular: uma coluna estreita, mesmo em telas grandes */
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+h1, h2 { margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+h2 { font-size: 1.1rem; margin: 24px 0 10px; display: flex; align-items: center; gap: 10px; }
+h2::after { content: ""; flex: 1; border-top: 1px solid var(--borda); }
+p { margin: 8px 0; }
+small, .suave { color: var(--suave); }
+
+button, input, select, .botao {
+  font: inherit;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--borda);
+  background: var(--cartao);
+  color: var(--texto);
+  max-width: 100%;
 }
+button, .botao { cursor: pointer; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+button:disabled { opacity: .35; cursor: not-allowed; }
+button.escolhido, .principal { background: var(--ouro); border-color: var(--ouro); color: #000; }
+.escolhido small { color: #000; }
+input { width: 100%; }
+.aceite { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; }
+.aceite input { width: 22px; min-height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--ouro); }
+input:focus-visible, button:focus-visible, .botao:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+
+.topo {
+  text-align: center;
+  padding: 22px 16px;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 0%, #1c1c1c, #000 70%);
+  border: 1px solid var(--borda);
+  border-bottom: 3px solid var(--ouro);
+}
+.topo h1 {
+  font: 400 3rem/1.1 Georgia, serif;
+  text-transform: none;
+  color: var(--neon);
+  text-shadow: 0 0 4px var(--neon), 0 0 14px #ff8c1a, 0 0 30px #ff6a00;
+}
+
+.cartao {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px;
+  padding: 14px; margin: 8px 0;
+}
+button.cartao { width: 100%; text-align: left; font-weight: 400; }
+button.cartao.escolhido { background: #1a1408; color: var(--texto); border: 2px solid var(--ouro); }
+
+.linha { display: flex; gap: 8px; flex-wrap: wrap; }
+.rolar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.rolar button { flex: none; }
+.dia { display: grid; text-align: center; min-width: 64px; line-height: 1.2; padding: 8px; }
+.dia b { font-size: 1.3rem; }
+.horarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.campo { display: grid; gap: 6px; margin: 10px 0; }
+.aviso { padding: 12px; border-radius: 12px; background: #1a1408; border-left: 4px solid var(--ouro); }
+.erro { color: var(--alerta); font-weight: 600; }
+
+/* Menu fixo embaixo */
+nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; justify-content: center;
+  background: #000; border-top: 1px solid var(--borda);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+nav a {
+  flex: 1; max-width: 120px; text-align: center; padding: 8px 2px;
+  color: var(--suave); text-decoration: none; font-size: .8rem; font-weight: 600; border-radius: 12px;
+}
+nav a svg { display: block; width: 24px; height: 24px; margin: 0 auto 2px; }
+nav a[aria-current="page"] { color: var(--ouro); background: #1a1408; }
