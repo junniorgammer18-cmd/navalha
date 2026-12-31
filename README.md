@@ -2,6 +2,14 @@
 
 App de agendamento para barbearia. Funciona no navegador e pode ser instalado na tela inicial do celular.
 
+## No ar
+
+- App: https://navalha-jade.vercel.app
+- Código: GitHub, repositório `navalha`
+- Banco: Supabase, projeto `navalha` (região São Paulo)
+
+Toda vez que um código novo chega ao GitHub na branch `main`, a Vercel monta e publica sozinha.
+
 ## Situação
 
 **Parte 1 (pronta):** agendamento em 4 passos, Meus horários (confirmar, remarcar, cancelar), visual preto, instalação no celular.
