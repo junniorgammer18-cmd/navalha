@@ -1,69 +1,43 @@
-// Camada de dados. Por enquanto guarda tudo no próprio aparelho (localStorage).
-// Na Parte 2, este é o ÚNICO arquivo que troca para o Supabase:
-// as telas continuam chamando as mesmas funções.
+// Camada de dados: agora tudo fica no Supabase.
+// As telas só chamam estas funções; nenhuma tela fala com o banco direto.
 
-import type { Agendamento, Barbeiro, Cliente, Servico } from "./tipos";
-import { escolherBarbeiro, limparTelefone } from "./regras";
+import { BARBEARIA_ID, supabase, supabaseConfigurado } from "./config";
+import { limparTelefone } from "./regras";
+import type { Barbeiro, MeuHorario, Ocupacao, Servico } from "./tipos";
 
-const CHAVE = "navalha-dados-v1";
-
-type Banco = {
-  servicos: Servico[];
-  barbeiros: Barbeiro[];
-  clientes: Cliente[];
-  agendamentos: Agendamento[];
-};
-
-// Dados de exemplo para a demonstração
-const inicial: Banco = {
-  servicos: [
-    { id: "corte", nome: "Corte social", preco: 35, duracao: 30 },
-    { id: "degrade", nome: "Degradê", preco: 45, duracao: 30 },
-    { id: "barba", nome: "Barba", preco: 30, duracao: 30 },
-    { id: "combo", nome: "Corte e barba", preco: 70, duracao: 60 },
-    { id: "sobrancelha", nome: "Sobrancelha", preco: 15, duracao: 30 },
-  ],
-  barbeiros: [
-    { id: "b1", nome: "Barbeiro 1" },
-    { id: "b2", nome: "Barbeiro 2" },
-  ],
-  clientes: [],
-  agendamentos: [],
-};
-
-function ler(): Banco {
-  try {
-    const salvo = localStorage.getItem(CHAVE);
-    if (salvo) return JSON.parse(salvo) as Banco;
-  } catch {
-    // Sem acesso ao armazenamento (ex.: janela privada): usa os dados iniciais
-  }
-  return structuredClone(inicial);
+// Transforma o erro do banco numa mensagem que o cliente entende
+function falhou(erro: { message?: string; code?: string } | null): never {
+  if (!supabaseConfigurado) throw new Error("O app ainda não foi ligado ao banco de dados.");
+  // P0001 = erro que nós mesmos escrevemos no banco ("raise exception"), já em português
+  if (erro?.code === "P0001" && erro.message) throw new Error(erro.message);
+  throw new Error("Não foi possível falar com o servidor. Confira sua internet e tente de novo.");
 }
 
-function gravar(banco: Banco) {
-  try {
-    localStorage.setItem(CHAVE, JSON.stringify(banco));
-  } catch {
-    throw new Error("Não foi possível salvar neste aparelho.");
-  }
+export async function listarServicos(): Promise<Servico[]> {
+  const { data, error } = await supabase.rpc("servicos_ativos", { p_barbearia: BARBEARIA_ID });
+  if (error) falhou(error);
+  return (data ?? []).map((s: { id: string; nome: string; preco: number; duracao_min: number }) => ({
+    id: s.id,
+    nome: s.nome,
+    preco: Number(s.preco),
+    duracao: s.duracao_min,
+  }));
 }
 
-// As funções são "async" de propósito: com o Supabase, elas vão esperar a internet.
-export async function listarServicos() {
-  return ler().servicos;
+export async function listarBarbeiros(): Promise<Barbeiro[]> {
+  const { data, error } = await supabase.rpc("barbeiros_ativos", { p_barbearia: BARBEARIA_ID });
+  if (error) falhou(error);
+  return data ?? [];
 }
 
-export async function listarBarbeiros() {
-  return ler().barbeiros;
-}
-
-export async function listarAgenda() {
-  return ler().agendamentos;
-}
-
-export async function buscarCliente(telefone: string) {
-  return ler().clientes.find((c) => c.telefone === limparTelefone(telefone)) ?? null;
+export async function listarOcupacoes(dia: string): Promise<Ocupacao[]> {
+  const { data, error } = await supabase.rpc("ocupacoes", { p_barbearia: BARBEARIA_ID, p_dia: dia });
+  if (error) falhou(error);
+  return (data ?? []).map((o: { barbeiro_id: string; inicio_min: number; fim_min: number }) => ({
+    barbeiroId: o.barbeiro_id,
+    inicio: o.inicio_min,
+    fim: o.fim_min,
+  }));
 }
 
 export async function agendar(pedido: {
@@ -73,81 +47,87 @@ export async function agendar(pedido: {
   hora: string;
   nome: string;
   telefone: string;
-  remarcarId?: string;
-}): Promise<Agendamento> {
-  const banco = ler();
-  const servico = banco.servicos.find((s) => s.id === pedido.servicoId);
-  if (!servico) throw new Error("Serviço não encontrado.");
-
-  // Confere de novo na hora de gravar: alguém pode ter pegado o horário enquanto o cliente escolhia
-  const barbeiro = escolherBarbeiro(
-    banco.agendamentos,
-    banco.servicos,
-    banco.barbeiros,
-    pedido.barbeiroId,
-    servico,
-    pedido.dia,
-    pedido.hora,
-    new Date(),
-    pedido.remarcarId,
-  );
-  if (!barbeiro) throw new Error("Esse horário acabou de ser ocupado. Escolha outro.");
-
-  const telefone = limparTelefone(pedido.telefone);
-  const cliente = banco.clientes.find((c) => c.telefone === telefone);
-  if (cliente) cliente.nome = pedido.nome;
-  else banco.clientes.push({ telefone, nome: pedido.nome });
-
-  if (pedido.remarcarId) {
-    banco.agendamentos = banco.agendamentos.filter((a) => a.id !== pedido.remarcarId);
-  }
-
-  const novo: Agendamento = {
-    id: crypto.randomUUID(),
-    dia: pedido.dia,
-    hora: pedido.hora,
-    barbeiroId: barbeiro.id,
-    servicoId: servico.id,
-    telefone,
-    preco: servico.preco,
-    situacao: "marcado",
-  };
-  banco.agendamentos.push(novo);
-  gravar(banco);
-  return novo;
+  remarcarToken?: string;
+}): Promise<{ barbeiroNome: string }> {
+  const { data, error } = await supabase.rpc("agendar", {
+    p_barbearia: BARBEARIA_ID,
+    p_servico: pedido.servicoId,
+    p_barbeiro: pedido.barbeiroId,
+    p_dia: pedido.dia,
+    p_hora: pedido.hora,
+    p_nome: pedido.nome,
+    p_telefone: limparTelefone(pedido.telefone),
+    p_remarcar: pedido.remarcarToken ?? null,
+  });
+  if (error) falhou(error);
+  const [novo] = data as { token: string; barbeiro_nome: string }[];
+  guardarChave(novo.token);
+  lembrarCliente(pedido.nome, pedido.telefone);
+  return { barbeiroNome: novo.barbeiro_nome };
 }
 
-export async function meusAgendamentos(telefone: string) {
-  const t = limparTelefone(telefone);
-  return ler()
-    .agendamentos.filter((a) => a.telefone === t)
-    .sort((x, y) => (x.dia + x.hora).localeCompare(y.dia + y.hora));
+export async function meusHorarios(): Promise<MeuHorario[]> {
+  const chaves = chavesGuardadas();
+  if (!chaves.length) return [];
+  const { data, error } = await supabase.rpc("meus_agendamentos", { p_tokens: chaves });
+  if (error) falhou(error);
+  return (data ?? []).map((a: Record<string, string | number>) => ({
+    token: String(a.token),
+    dia: String(a.dia).slice(0, 10), // "2026-12-31"
+    hora: String(a.hora),
+    servicoId: String(a.servico_id),
+    servicoNome: String(a.servico_nome),
+    duracao: Number(a.duracao_min),
+    barbeiroId: String(a.barbeiro_id),
+    barbeiroNome: String(a.barbeiro_nome),
+    preco: Number(a.preco),
+    situacao: a.situacao as MeuHorario["situacao"],
+  }));
 }
 
-export async function mudarSituacao(id: string, situacao: Agendamento["situacao"]) {
-  const banco = ler();
-  const a = banco.agendamentos.find((x) => x.id === id);
-  if (!a) throw new Error("Agendamento não encontrado.");
-  a.situacao = situacao;
-  gravar(banco);
+export async function mudarSituacao(token: string, situacao: "confirmado" | "cancelado") {
+  const { error } = await supabase.rpc("mudar_situacao", { p_token: token, p_situacao: situacao });
+  if (error) falhou(error);
 }
 
-// Lembrar quem é o cliente neste aparelho, para não pedir o telefone toda vez
-const CHAVE_EU = "navalha-eu";
-export const lembrarTelefone = (t: string) => {
+// ---------- O que fica guardado neste aparelho ----------
+// As chaves dos horários marcados aqui, e o nome e telefone para não digitar de novo.
+
+const CHAVES = "navalha-chaves";
+const CLIENTE = "navalha-cliente";
+
+function chavesGuardadas(): string[] {
   try {
-    localStorage.setItem(CHAVE_EU, limparTelefone(t));
-  } catch {}
-};
-export const telefoneLembrado = () => {
-  try {
-    return localStorage.getItem(CHAVE_EU) ?? "";
+    return JSON.parse(localStorage.getItem(CHAVES) ?? "[]");
   } catch {
-    return "";
+    return [];
   }
-};
-export const esquecerTelefone = () => {
+}
+
+function guardarChave(token: string) {
   try {
-    localStorage.removeItem(CHAVE_EU);
+    const lista = [token, ...chavesGuardadas().filter((t) => t !== token)].slice(0, 50);
+    localStorage.setItem(CHAVES, JSON.stringify(lista));
   } catch {}
-};
+}
+
+function lembrarCliente(nome: string, telefone: string) {
+  try {
+    localStorage.setItem(CLIENTE, JSON.stringify({ nome, telefone: limparTelefone(telefone) }));
+  } catch {}
+}
+
+export function clienteLembrado(): { nome: string; telefone: string } | null {
+  try {
+    return JSON.parse(localStorage.getItem(CLIENTE) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+export function esquecerEsteAparelho() {
+  try {
+    localStorage.removeItem(CHAVES);
+    localStorage.removeItem(CLIENTE);
+  } catch {}
+}

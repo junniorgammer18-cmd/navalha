@@ -2,18 +2,20 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { Agendamento, Barbeiro, Servico } from "@/lib/tipos";
-import { agendar, buscarCliente, listarAgenda, listarBarbeiros, listarServicos, lembrarTelefone, telefoneLembrado } from "@/lib/dados";
-import { dataPorExtenso, escolherBarbeiro, gradeDoDia, hoje, reais, somarDias, telefoneValido } from "@/lib/regras";
+import type { Barbeiro, MeuHorario, Ocupacao, Servico } from "@/lib/tipos";
+import { agendar, clienteLembrado, listarBarbeiros, listarOcupacoes, listarServicos, meusHorarios } from "@/lib/dados";
+import { algumLivre, dataPorExtenso, gradeDoDia, hoje, paraMinutos, reais, somarDias, telefoneValido } from "@/lib/regras";
 
 function Agendar() {
   const router = useRouter();
-  const remarcarId = useSearchParams().get("remarcar") ?? undefined;
+  const remarcarToken = useSearchParams().get("remarcar") ?? undefined;
 
-  // Dados vindos da camada de dados
+  // Dados vindos do servidor
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [barbeiros, setBarbeiros] = useState<Barbeiro[]>([]);
-  const [agenda, setAgenda] = useState<Agendamento[]>([]);
+  // Guarda junto o dia a que as ocupações se referem, para nunca misturar dias
+  const [agenda, setAgenda] = useState<{ dia: string; lista: Ocupacao[] } | null>(null);
+  const [antigo, setAntigo] = useState<MeuHorario | null>(null);
 
   // Escolhas do cliente, passo a passo
   const [servicoId, setServicoId] = useState<string | null>(null);
@@ -26,32 +28,49 @@ function Agendar() {
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  // Carrega tudo quando a tela abre
+  // Carrega serviços e barbeiros quando a tela abre
   useEffect(() => {
     (async () => {
-      setServicos(await listarServicos());
-      setBarbeiros(await listarBarbeiros());
-      const todos = await listarAgenda();
-      setAgenda(todos);
-      const tel = telefoneLembrado();
-      if (tel) {
-        setTelefone(tel);
-        const c = await buscarCliente(tel);
-        if (c) { setNome(c.nome); setAceite(true); }
+      try {
+        setServicos(await listarServicos());
+        setBarbeiros(await listarBarbeiros());
+        const eu = clienteLembrado();
+        if (eu) { setNome(eu.nome); setTelefone(eu.telefone); setAceite(true); }
+        // Ao remarcar, já vem com o serviço e o barbeiro do horário antigo
+        if (remarcarToken) {
+          const velho = (await meusHorarios()).find((h) => h.token === remarcarToken) ?? null;
+          setAntigo(velho);
+          if (velho) { setServicoId(velho.servicoId); setBarbeiroId(velho.barbeiroId); setDia(velho.dia < hoje() ? hoje() : velho.dia); }
+        }
+      } catch (e) {
+        setErro(e instanceof Error ? e.message : "Erro ao carregar.");
       }
-      // Ao remarcar, já vem com o serviço e o barbeiro do horário antigo
-      const antigo = todos.find((a) => a.id === remarcarId);
-      if (antigo) { setServicoId(antigo.servicoId); setBarbeiroId(antigo.barbeiroId); }
     })();
-  }, [remarcarId]);
+  }, [remarcarToken]);
 
+  // Busca os horários ocupados sempre que o dia muda
+  useEffect(() => {
+    let atual = true;
+    listarOcupacoes(dia)
+      .then((lista) => atual && setAgenda({ dia, lista }))
+      .catch((e) => atual && setErro(e.message));
+    return () => { atual = false; };
+  }, [dia]);
+
+  const ocupacoes = agenda?.dia === dia ? agenda.lista : null;
   const servico = servicos.find((s) => s.id === servicoId) ?? null;
   const dias = useMemo(() => Array.from({ length: 14 }, (_, i) => somarDias(hoje(), i)), []);
 
-  // Só mostra horários em que algum barbeiro (ou o escolhido) está livre
-  const livres = servico
-    ? gradeDoDia().filter((h) => escolherBarbeiro(agenda, servicos, barbeiros, barbeiroId, servico, dia, h, new Date(), remarcarId))
-    : [];
+  // O horário antigo não conta como ocupado na hora de remarcar
+  const ignorar =
+    antigo && antigo.dia === dia
+      ? { barbeiroId: antigo.barbeiroId, inicio: paraMinutos(antigo.hora), fim: paraMinutos(antigo.hora) + antigo.duracao }
+      : undefined;
+
+  const livres =
+    servico && ocupacoes
+      ? gradeDoDia().filter((h) => algumLivre(ocupacoes, barbeiros, barbeiroId, servico.duracao, dia, h, new Date(), ignorar))
+      : [];
 
   async function confirmar() {
     setErro("");
@@ -61,12 +80,12 @@ function Agendar() {
     if (!aceite) return setErro("Marque o aceite para continuar.");
     setEnviando(true);
     try {
-      await agendar({ servicoId: servico.id, barbeiroId, dia, hora, nome: nome.trim(), telefone, remarcarId });
-      lembrarTelefone(telefone);
+      await agendar({ servicoId: servico.id, barbeiroId, dia, hora, nome: nome.trim(), telefone, remarcarToken });
       router.push("/meus-horarios?marcado=1");
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível agendar.");
-      setAgenda(await listarAgenda());
+      const lista = await listarOcupacoes(dia).catch(() => null);
+      if (lista) setAgenda({ dia, lista });
       setHora(null);
       setEnviando(false);
     }
@@ -74,9 +93,13 @@ function Agendar() {
 
   return (
     <>
-      <h1>{remarcarId ? "Remarcar" : "Agendar"}</h1>
+      <h1>{remarcarToken ? "Remarcar" : "Agendar"}</h1>
+      {antigo && (
+        <p className="aviso">Horário atual: {dataPorExtenso(antigo.dia)} às {antigo.hora}. Escolha o novo.</p>
+      )}
 
       <h2>1. Serviço</h2>
+      {!servicos.length && !erro && <p className="suave">Carregando...</p>}
       {servicos.map((s) => (
         <button
           key={s.id}
@@ -119,7 +142,9 @@ function Agendar() {
             })}
           </div>
           <p className="suave">{dataPorExtenso(dia)}</p>
-          {livres.length ? (
+          {!ocupacoes ? (
+            <p className="suave">Buscando horários...</p>
+          ) : livres.length ? (
             <div className="horarios">
               {livres.map((h) => (
                 <button key={h} className={hora === h ? "escolhido" : ""} aria-pressed={hora === h} onClick={() => setHora(h)}>
@@ -137,7 +162,7 @@ function Agendar() {
         <>
           <h2>4. Seus dados</h2>
           <label className="campo">Nome
-            <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" />
+            <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" maxLength={80} />
           </label>
           <label className="campo">Telefone com DDD
             <input value={telefone} onChange={(e) => setTelefone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="11999998888" />
@@ -150,11 +175,15 @@ function Agendar() {
             {servico.nome}, {reais(servico.preco)}<br />
             {dataPorExtenso(dia)} às {hora}
           </div>
-          {erro && <p className="erro" role="alert">{erro}</p>}
-          <button className="principal" style={{ width: "100%", marginTop: 12 }} onClick={confirmar} disabled={enviando}>
-            {enviando ? "Agendando..." : remarcarId ? "Confirmar novo horário" : "Confirmar agendamento"}
-          </button>
         </>
+      )}
+
+      {erro && <p className="erro" role="alert">{erro}</p>}
+
+      {servico && hora && (
+        <button className="principal" style={{ width: "100%", marginTop: 12 }} onClick={confirmar} disabled={enviando}>
+          {enviando ? "Agendando..." : remarcarToken ? "Confirmar novo horário" : "Confirmar agendamento"}
+        </button>
       )}
     </>
   );

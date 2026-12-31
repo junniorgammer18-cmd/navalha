@@ -24,9 +24,6 @@ export default function Inicio() {
         Ver, confirmar ou remarcar
       </Link>
 
-      <p className="aviso" style={{ marginTop: 24 }}>
-        <small>Versão de teste: os dados ficam só neste aparelho.</small>
-      </p>
     </>
   );
 }

@@ -13,20 +13,26 @@ export type Barbeiro = {
   nome: string;
 };
 
-export type Cliente = {
-  telefone: string; // só números, com DDD; é o que identifica o cliente
-  nome: string;
-};
-
 export type Situacao = "marcado" | "confirmado" | "cancelado" | "concluido" | "faltou";
 
-export type Agendamento = {
-  id: string;
-  dia: string; // "2026-12-30"
-  hora: string; // "14:30"
+// Um período ocupado na agenda de um barbeiro, em minutos desde a meia-noite.
+// Não diz quem é o cliente: só que o horário não está livre.
+export type Ocupacao = {
   barbeiroId: string;
+  inicio: number;
+  fim: number;
+};
+
+// Um horário do próprio cliente
+export type MeuHorario = {
+  token: string; // a "chave" do horário, guardada só neste aparelho
+  dia: string; // "2026-12-31"
+  hora: string; // "14:30"
   servicoId: string;
-  telefone: string;
-  preco: number; // guardado na hora de marcar, para não mudar se o preço mudar depois
+  servicoNome: string;
+  duracao: number;
+  barbeiroId: string;
+  barbeiroNome: string;
+  preco: number;
   situacao: Situacao;
 };
