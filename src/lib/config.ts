@@ -1,18 +1,22 @@
 // Configurações do app.
-// O endereço e a chave pública do Supabase vêm das "variáveis de ambiente":
-// no computador, do arquivo .env.local; na Vercel, das configurações do projeto.
-// A chave pública pode ficar no app: ela só consegue chamar as funções liberadas no banco.
+//
+// O endereço e a chave PÚBLICA do Supabase podem ficar no código: elas vão para o celular
+// de todo cliente de qualquer jeito, e só conseguem chamar as 6 funções liberadas no banco.
+// Nunca coloque aqui a chave secreta (service_role / sb_secret_...).
+//
+// Se existirem as variáveis de ambiente (arquivo .env.local ou configurações da Vercel),
+// elas têm prioridade. Assim dá para apontar para outro projeto sem mudar o código.
 
 import { createClient } from "@supabase/supabase-js";
 
 // Mesmo id fixo usado em supabase/schema.sql
 export const BARBEARIA_ID = "00000000-0000-0000-0000-000000000001";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const chave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://uqwqurcpaclstmblxtgh.supabase.co";
+const chave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_SJESLdkJR8ZjZDk9bNlSYQ_AVbBgOro";
 
 export const supabaseConfigurado = Boolean(url && chave);
 
-export const supabase = createClient(url ?? "http://localhost", chave ?? "sem-chave", {
+export const supabase = createClient(url, chave, {
   auth: { persistSession: false },
 });
