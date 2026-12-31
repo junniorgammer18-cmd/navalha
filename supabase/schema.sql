@@ -4,7 +4,10 @@
 -- Segurança: o app NÃO lê nem grava direto nas tabelas.
 -- Ele só chama as funções do fim deste arquivo, que conferem cada regra.
 
-create extension if not exists btree_gist;
+-- A extensão fica no esquema "extensions", separada das tabelas do app
+create schema if not exists extensions;
+create extension if not exists btree_gist with schema extensions;
+set search_path = public, extensions;
 
 -- ===================== TABELAS =====================
 

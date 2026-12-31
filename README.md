@@ -48,7 +48,7 @@ npm install
 ```
 
 Copie o arquivo `.env.example` para `.env.local` e preencha com o endereço (Project URL) e a chave pública
-(anon / publishable key) do seu projeto no Supabase. Depois:
+(publishable key, a que começa com `sb_publishable_`) do seu projeto no Supabase. Depois:
 
 ```
 npm run dev
